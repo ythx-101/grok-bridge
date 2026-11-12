@@ -12,10 +12,6 @@ This playbook is intentionally conservative:
 - do not post prompts to Grok unless the issue explicitly asks for live chat validation
 - capture failures as categorized evidence, not as vague "doesn't work"
 
-## Safe smoke sequence
-
-Run in repo root.
-
 ## Deployment boundary
 
 Release evidence should treat `127.0.0.1:19998` as the stable listener boundary. The bridge controls the signed-in Safari session on the Mac, so direct LAN/Tailscale/public binding is not the default release posture.
@@ -28,6 +24,10 @@ curl -s http://127.0.0.1:19998/health
 ```
 
 If an operator intentionally exposes a non-loopback listener, record the explicit `--bind <trusted-interface-ip>` command and the firewall/proxy boundary in the review packet. Treat accidental `0.0.0.0:19998` as a deployment risk, not as the stable default.
+
+## Safe smoke sequence
+
+Run in repo root.
 
 ### 1) Static discovery
 
@@ -86,7 +86,7 @@ curl -X POST http://127.0.0.1:19998/new
 ```
 
 Also note:
-- `bash scripts/grok_chat.sh --help` is **not** a safe help command; the current script treats the first positional argument as a prompt and begins Safari automation.
+- `bash scripts/grok_chat.sh --help` only prints usage and is safe to run.
 - Missing Grok login is a valid review finding. Do not work around it with borrowed cookies/tokens.
 
 ## Error taxonomy
@@ -113,7 +113,6 @@ Use one of these labels in review comments so owners know who should pick it up.
 | `/history` => AppleScript timeout | `ENV_SAFARI_UNREACHABLE` or `PRODUCT_UI_SELECTOR` | Safari front tab exists, but DOM read is blocked or hung | NanoClaw if UI-specific, otherwise local operator |
 | server start fails with `Address already in use` | `ENV_PORT_CONFLICT` | another local process already owns the default port | Codex or local operator |
 | `/health`/`/history` are reachable but served by an unexpected long-lived PID | `ENV_STALE_LISTENER` | evidence may be coming from an older bridge instance, not the current checkout | local operator / reviewer |
-| `bash scripts/grok_chat.sh --help` starts a conversation | `PRODUCT_REVIEW_GAP` | CLI lacks a safe discovery path and mixes help with side effects | Codex + Hermes |
 
 ## Evidence template
 

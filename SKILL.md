@@ -1,6 +1,6 @@
 # grok-bridge v3.1.1
 
-Talk to Grok via Safari automation — CLI tool + REST API.
+在 macOS 上把已登录 Safari 的 Grok（grok.com）变成本地 REST API / CLI，供脚本和 AI agent 调用，无需 API key。非官方项目，仅支持 macOS + Safari。
 
 `v3.1.1` 是当前可发布版本：保留本机 loopback + 后台专用 tab 的稳定边界，并包含 grok.com 中文提交按钮支持。
 
@@ -71,7 +71,7 @@ ps -p <PID> -o pid=,ppid=,lstart=,command=
 ```
 
 注意：
-- `bash scripts/grok_chat.sh --help` 不是只读命令；当前脚本会把第一个位置参数当作 prompt 并触发 Safari 自动化。
+- `bash scripts/grok_chat.sh --help` 只打印用法，不会触发 Safari 自动化。
 - `--doctor` 不发送 prompt，只检查平台、`osascript`、Safari 可达性、bridge tab/current tab 的 Grok URL 和输入框可用性。
 - `Address already in use` 应先归类为环境端口冲突，不要直接判成 bridge 逻辑故障。
 - 如果 `19998` 上已经有 listener，补抓 `ps -p <PID> -o pid=,ppid=,lstart=,command=`，否则 reviewer 无法判断 `/health` / `/history` 是当前 checkout 还是旧进程返回的证据。
@@ -84,7 +84,7 @@ ps -p <PID> -o pid=,ppid=,lstart=,command=
 
 ## 文件
 - `scripts/grok_bridge.py` — REST API 服务（v3.1.1, stdlib only）
-- `scripts/grok_chat.sh` — CLI 工具（v3, bash + CGEvent）
+- `scripts/grok_chat.sh` — 旧版 CLI（bash + pbcopy + Swift CGEvent，备用）
 
 ## 设计决策（AG Opus 的判断）
 > Safari 不支持标准 Chrome DevTools Protocol。macOS 上控制 Safari 最可靠的方式是 AppleScript + JavaScript 注入。

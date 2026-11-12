@@ -1,6 +1,10 @@
+import json
 import pathlib
 import sys
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -130,6 +134,94 @@ class ExtractResponseTests(unittest.TestCase):
         raw = 'Thought for 5s\ngrok-bridge-ok\n\n656ms\n请详细解释 grok-bridge-ok\n介绍 xAI 最新项目'
 
         self.assertEqual(grok_bridge.clean_text(raw), 'grok-bridge-ok')
+
+
+class FakeHTTPBridge:
+    def __init__(self):
+        self.chats = []
+        self.new_calls = 0
+
+    def chat(self, prompt, timeout=120):
+        self.chats.append((prompt, timeout))
+        return {'status': 'ok', 'response': 'pong', 'elapsed': 0.1}
+
+    def health(self):
+        return {'status': 'ok', 'version': grok_bridge.VERSION}
+
+    def history(self):
+        return {'status': 'ok', 'content': ''}
+
+    def new_chat(self):
+        self.new_calls += 1
+
+
+class HTTPTests(unittest.TestCase):
+    def setUp(self):
+        self.old_bridge = grok_bridge.b
+        self.fake = FakeHTTPBridge()
+        grok_bridge.b = self.fake
+        self.server = grok_bridge.ThreadedHTTPServer(('127.0.0.1', 0), grok_bridge.H)
+        self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        grok_bridge.b = self.old_bridge
+
+    def request(self, path, data=None):
+        req = urllib.request.Request(self.base + path, data=data, method='POST' if data is not None else 'GET')
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read() or b'null')
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            return e.code, json.loads(body) if body else None
+
+    def test_invalid_json_is_400(self):
+        status, body = self.request('/chat', b'not json')
+        self.assertEqual(status, 400)
+        self.assertEqual(body['status'], 'error')
+
+    def test_non_object_json_is_400(self):
+        self.assertEqual(self.request('/chat', b'[]')[0], 400)
+
+    def test_missing_or_blank_prompt_is_400(self):
+        self.assertEqual(self.request('/chat', b'{}')[0], 400)
+        self.assertEqual(self.request('/chat', b'{"prompt":"   "}')[0], 400)
+        self.assertEqual(self.fake.chats, [])
+
+    def test_bad_timeout_is_400(self):
+        status, body = self.request('/chat', b'{"prompt":"hi","timeout":"abc"}')
+        self.assertEqual(status, 400)
+        self.assertIn('timeout', body['error'])
+        self.assertEqual(self.request('/chat', b'{"prompt":"hi","timeout":0}')[0], 400)
+
+    def test_valid_chat(self):
+        status, body = self.request('/chat', b'{"prompt":"hi","timeout":"30"}')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['status'], 'ok')
+        self.assertEqual(self.fake.chats, [('hi', 30.0)])
+
+    def test_default_timeout_is_120(self):
+        self.request('/chat', b'{"prompt":"hi"}')
+        self.assertEqual(self.fake.chats[0][1], 120)
+
+    def test_new_uses_new_chat(self):
+        status, body = self.request('/new', b'{}')
+        self.assertEqual((status, body), (200, {'status': 'ok'}))
+        self.assertEqual(self.fake.new_calls, 1)
+
+    def test_health_ok(self):
+        status, body = self.request('/health')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['status'], 'ok')
+
+    def test_unknown_path_is_404(self):
+        self.assertEqual(self.request('/nope')[0], 404)
+        self.assertEqual(self.request('/nope', b'{}')[0], 404)
 
 
 if __name__ == '__main__':

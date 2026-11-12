@@ -1,26 +1,37 @@
 #!/bin/bash
-# grok_chat.sh v3 — Turn SuperGrok into a CLI tool
-# Sends a prompt to grok.com via Safari automation, waits for response
+# grok_chat.sh — legacy CLI for sending a prompt to grok.com via Safari
+# (the recommended interface is the REST API: scripts/grok_bridge.py)
 #
 # Usage: bash grok_chat.sh "your question" [--timeout 60] [--screenshot]
+#        bash grok_chat.sh -h | --help     (prints usage only, touches nothing)
 #
 # How it works:
 #   1. Navigate Safari to grok.com (new conversation)
-#   2. Focus textarea via JS
-#   3. Paste via pbcopy + CGEvent Cmd+V (bypasses Accessibility restrictions)
-#   4. Submit via CGEvent Enter
-#   5. Poll DOM until response stabilizes
-#   6. Extract and output Grok's reply
+#   2. Activate Safari and focus the textarea via JS
+#   3. Copy the prompt with pbcopy, then press Cmd+V and Enter via a Swift CGEvent helper
+#   4. Poll the DOM until the response stabilizes
+#   5. Extract and output Grok's reply
 #
 # Requirements:
-#   - macOS with Safari logged into grok.com (SuperGrok for best results)
+#   - macOS with Safari logged into grok.com
 #   - If running remotely: MAC_SSH="ssh user@host" bash grok_chat.sh "question"
-#
-# v1: Peekaboo UI automation — slow, fragile
-# v2: Safari JS + System Events — faster, but needs Accessibility permission
-# v3: Safari JS + CGEvent (Swift) — no Accessibility permission needed
 
 set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'USAGE'
+Usage: grok_chat.sh 'question' [--timeout 60] [--screenshot]
+
+  question       prompt to send to grok.com in Safari (legacy CLI)
+  --timeout N    polling budget in iterations of ~2s (default: 60)
+  --screenshot   save a screenshot to /tmp after the reply
+  -h, --help     show this help and exit (does not start Safari automation)
+
+Env: MAC_SSH="ssh user@your-mac" runs the Mac-side commands over SSH.
+Recommended instead: python3 scripts/grok_bridge.py (REST API).
+USAGE
+  exit 0
+fi
 
 PROMPT="${1:?Usage: grok_chat.sh 'question' [--timeout 60] [--screenshot]}"
 TIMEOUT=60

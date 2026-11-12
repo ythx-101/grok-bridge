@@ -182,7 +182,7 @@ end tell
         """Navigate to grok.com if not already there"""
         try:
             url=s._js('location.href')
-        except:url=''
+        except Exception:url=''
         if 'grok.com' not in url:
             s._js(f'location.href={json.dumps(GROK_URL)}')
             time.sleep(4)
@@ -364,6 +364,10 @@ end tell
             return{'status':'timeout','response':resp,'elapsed':round(time.time()-start,1)}
         except Exception as e:
             return{'status':'error','error':str(e)}
+    def new_chat(s):
+        with s.lock:
+            s._js(f'location.href={json.dumps(GROK_URL)}')
+            time.sleep(3)
     def history(s):
         try:
             body=s._get_main_text()
@@ -472,9 +476,21 @@ def build_parser():
 b=None
 class H(BaseHTTPRequestHandler):
     def do_POST(s):
-        d=json.loads(s.rfile.read(int(s.headers.get('Content-Length',0))) or b'{}')
+        try:
+            d=json.loads(s.rfile.read(int(s.headers.get('Content-Length',0) or 0)) or b'{}')
+        except (ValueError,UnicodeDecodeError):
+            return s._j(400,{'status':'error','error':'invalid JSON body'})
+        if not isinstance(d,dict):
+            return s._j(400,{'status':'error','error':'invalid JSON body'})
         if s.path=='/chat':
             p=d.get('prompt','');to=d.get('timeout',120)
+            if not isinstance(p,str) or not p.strip():
+                return s._j(400,{'status':'error','error':'prompt is required'})
+            try:
+                to=float(to)
+                if isinstance(d.get('timeout',120),bool) or not to>0 or to==float('inf'):raise ValueError
+            except (TypeError,ValueError):
+                return s._j(400,{'status':'error','error':'timeout must be a positive number'})
             ts=time.strftime('%H:%M:%S');print(f'[{ts}] >> {p[:80]}',flush=True)
             try:
                 r=b.chat(p,to);s._j(200,r)
@@ -482,8 +498,7 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:s._j(500,{'error':str(e),'status':'error'})
         elif s.path=='/new':
             try:
-                b._js(f'location.href={json.dumps(GROK_URL)}')
-                time.sleep(3);s._j(200,{'status':'ok'})
+                b.new_chat();s._j(200,{'status':'ok'})
             except Exception as e:s._j(500,{'error':str(e),'status':'error'})
         else:s.send_response(404);s.end_headers()
     def do_GET(s):

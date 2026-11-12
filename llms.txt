@@ -1,0 +1,33 @@
+# grok-bridge
+
+> grok-bridge turns the Grok web app (grok.com) in your signed-in Safari into a local REST API and CLI on macOS, so scripts and AI agents can call Grok without an xAI API key. 在 macOS 上把已登录 Safari 的 Grok 变成本地 REST API / CLI，无需 API key。
+
+Unofficial project, not affiliated with xAI. Current release: v3.1.1. Python 3 stdlib only, MIT.
+
+## Requirements
+- macOS with Safari, signed in to https://grok.com (free or SuperGrok)
+- Safari > Settings > Advanced > Show features for web developers; Safari > Develop > Allow JavaScript from Apple Events
+- No Accessibility permission by default (only the optional --foreground-fallback uses System Events)
+
+## Quick start
+- `python3 scripts/grok_bridge.py --doctor`
+- `python3 scripts/grok_bridge.py --bind 127.0.0.1 --port 19998`
+- `curl -X POST http://127.0.0.1:19998/chat -H "Content-Type: application/json" -d '{"prompt":"hello","timeout":60}'`
+
+## Endpoints
+- POST /chat: body {"prompt": "<non-empty string>", "timeout": <seconds, default 120>}; returns {"status":"ok","response":"...","elapsed":...}, or status "timeout" with a partial response, or {"status":"error","error":"..."}; invalid input returns HTTP 400
+- POST /new: start a new conversation
+- GET /health: status, url (redacted), on_grok, version, dedicated_tab, tab_name, foreground_fallback
+- GET /history: read the current page conversation
+
+## Limitations
+- Unofficial; single user, local machine; macOS + Safari only
+- Binds 127.0.0.1 by default; use an SSH tunnel for remote access
+- No streaming; requests are serialized; grok.com UI changes can break selectors
+- Uses a dedicated Safari tab (window.name="grok-bridge-agent") unless --shared-tab is set
+
+## Docs
+- [README](https://github.com/ythx-101/grok-bridge/blob/main/README.md)
+- [SKILL.md](https://github.com/ythx-101/grok-bridge/blob/main/SKILL.md)
+- [Release notes v3.1.1](https://github.com/ythx-101/grok-bridge/blob/main/docs/release-v3.1.1.md)
+- [Review playbook](https://github.com/ythx-101/grok-bridge/blob/main/docs/review-playbook.md)
